@@ -1,9 +1,23 @@
 function normalize(text) {
   return text.toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\bpvt\b/g, 'private')
-    .replace(/\bltd\b/g, 'limited')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    // Include in-progress and dotted abbreviations, even in "PvtLtd".
+    .replace(/\b(?:private|p\s*v(?:\s*t)?)(?=\b|l)/g, 'private ')
+    .replace(/\bl\s*t(?:\s*d)?\b/g, 'limited')
+    .replace(/ +/g, ' ')
     .trim()
+}
+
+function parseQuery(text) {
+  const compact = text.replaceAll(' ', '')
+  if (/\d/.test(compact)) return { number: compact.replace(/^cin/, '') }
+  return {
+    text,
+    // A pasted name can run directly into its legal ending, e.g. ManthanLogisticsPvtLtd.
+    compact: compact.replace(/pvt?(?=l|$)/, 'private').replace(/ltd?$/, 'limited'),
+    // Reserve specific words before ambiguous initials, e.g. "l logistics".
+    terms: text.split(' ').sort((a, b) => b.length - a.length),
+  }
 }
 
 // A single insertion, deletion, substitution or swap of neighbouring characters.
@@ -17,29 +31,52 @@ function oneEdit(a, b) {
     (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
 }
 
-function scoreName(name, query) {
+function scoreName(name, { text, compact, terms }) {
   if (!name) return 0
   const normal = normalize(name)
-  if (normal === query) return 100
-  if (normal.startsWith(query)) return 90
-  const words = normal.split(' ')
-  let score = 80
-  for (const term of query.split(' ')) {
-    if (words.includes(term)) continue
-    if (words.some(word => word.startsWith(term))) score = Math.min(score, 70)
-    else if (term.length >= 4 && words.some(word => oneEdit(term, word))) score = 50
-    else return 0
+  if (normal === text) return 100
+
+  // Allow spaces to move or disappear, while preserving the original spelling for display.
+  const joined = normal.replaceAll(' ', '')
+  if (joined === compact) return 98
+  if (joined.startsWith(compact)) {
+    const base = normal.replace(/ (private )?limited$/, '')
+    const lastWordStart = base.slice(0, base.lastIndexOf(' ') + 1).replaceAll(' ', '').length
+    return compact.length > lastWordStart ? 94 : 90
   }
-  return score
+  if (normal.includes(' ' + text)) return 86
+
+  const words = normal.split(' ')
+  if (terms.length > words.length) return 0
+  let score = 80
+  for (const term of terms) {
+    let index = words.indexOf(term)
+    if (index < 0) {
+      index = words.findIndex(word => word.startsWith(term))
+      score = Math.min(score, 70)
+    }
+    if (index < 0 && term.length >= 3) {
+      index = words.findIndex(word => oneEdit(term, word))
+      score = 50
+    }
+    if (index < 0) return 0
+    words.splice(index, 1)
+  }
+  // Missing legal endings matter less than an extra distinguishing word like India.
+  const coversName = words.every(word => word === 'private' || word === 'limited')
+  return score + (coversName ? 4 : 0)
 }
 
 function match(company, query) {
   if (!query) return { score: 0 }
-  const number = company.company_number.toLowerCase()
-  const compact = query.replaceAll(' ', '')
-  if (number === compact) return { score: 110 }
-  if (/\d/.test(compact) && number.includes(compact)) return { score: 85 }
-  if (oneEdit(number, compact)) return { score: 60, approximateNumber: true }
+  if (query.number) {
+    const number = company.company_number.toLowerCase()
+    if (number === query.number) return { score: 110 }
+    if (number.startsWith(query.number)) return { score: 90 }
+    if (number.includes(query.number)) return { score: 85 }
+    if (oneEdit(number, query.number)) return { score: 60, approximateNumber: true }
+    return null
+  }
 
   const current = scoreName(company.name, query)
   const previous = scoreName(company.old_name, query)
@@ -53,11 +90,12 @@ export function searchCompanies(companies, { query = '', state = '', status = ''
   // No directory name or CIN approaches this length. Avoid scoring long pastes.
   if ((query.trim() && !text) || text.length > 150) return []
 
+  const parsed = text ? parseQuery(text) : null
   const results = []
   for (const company of companies) {
     if (state && company.state !== state) continue
     if (status && company.status !== status) continue
-    const hit = match(company, text)
+    const hit = match(company, parsed)
     if (hit) results.push({ company, ...hit })
   }
   return results.sort((a, b) => {

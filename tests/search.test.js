@@ -47,3 +47,67 @@ test('matches a typo in a former name when words are reordered', () => {
   const hits = searchCompanies(companies, { query: 'electricals harbourlyy' })
   expect(hits.some(hit => hit.former && hit.company.company_number === 'U16488TG1997PTC100685')).toBe(true)
 })
+
+const search = query => searchCompanies(companies, { query })
+const numbers = hits => hits.map(hit => hit.company.company_number)
+
+test.each([
+  ['lt', 'limited'], ['ltd', 'limited'], ['pv', 'private'], ['pvt', 'private'],
+  ['pv lt', 'private limited'], ['pvt lt', 'private limited'],
+  ['P.V.T. L.T.D.', 'private limited'], ['PvtLtd', 'private limited'],
+])('%s returns the same companies as %s', (query, expanded) => {
+  expect(numbers(search(query))).toEqual(numbers(search(expanded)))
+})
+
+test('typing abbreviated suffixes never drops the matching private companies', () => {
+  const expected = numbers(search('manthan logistics private limited'))
+  for (const suffix of ['p', 'pv', 'pvt', 'pvt l', 'pvt lt', 'pvt ltd']) {
+    expect(numbers(search('manthan logistics ' + suffix))).toEqual(expected)
+  }
+})
+
+test('partial abbreviations work for former names and with both filters', () => {
+  const hits = searchCompanies(companies, {
+    query: 'everline foods pv lt', state: 'West Bengal', status: 'Active',
+  })
+  expect(numbers(hits)).toEqual(['U91543WB1991PTC100411'])
+  expect(hits[0].former).toBe(true)
+})
+
+test.each(['manthan logistics', 'manthan logis', 'manthan logstics', 'logistics manthan',
+  'manthanlogistics', 'man than logistics'])('ranks the shorter registered variants first for %s', query => {
+  const hits = search(query)
+  expect(hits).toHaveLength(7)
+  expect(hits.at(-1).company.name).toBe('Manthan Logistics India Private Limited')
+})
+
+test('exact current names precede exact former names, then longer variants', () => {
+  const hits = search('harbourly electricals pvt ltd')
+  expect(hits.map(hit => hit.former || false)).toEqual([false, true, true, false])
+  expect(hits[0].company.name).toBe('Harbourly Electricals Private Limited')
+  expect(hits.at(-1).company.name).toBe('Harbourly Electricals India Private Limited')
+})
+
+test('a query cannot reuse one name word for multiple terms', () => {
+  expect(search('agro agro')).toHaveLength(0)
+  expect(search('pvt private')).toHaveLength(0)
+})
+
+test('a short word can be missing one character without making two-letter queries fuzzy', () => {
+  expect(search('aarohan ago')[0]?.company.name).toBe('Aarohan Agro Limited')
+  expect(search('aarohan ao')).toHaveLength(0)
+})
+
+test('a pasted CIN label and separators do not change an exact match', () => {
+  expect(numbers(search('CIN: U63241-UP-2023-PTC-100000'))).toEqual(['U63241UP2023PTC100000'])
+})
+
+test('an ambiguous initial does not take the word needed by a later term', () => {
+  expect(numbers(search('l logistics')).sort()).toEqual(numbers(search('logistics l')).sort())
+})
+
+test('adjacent words rank above matches with intervening words', () => {
+  const hits = search('agro lt')
+  expect(hits[0].company.name).toBe('Aarohan Agro Limited')
+  expect(hits[1].company.name).toBe('Bluepeak Agro Limited')
+})
