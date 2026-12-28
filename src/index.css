@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+@theme {
+  --font-sans: Inter, sans-serif;
+  --color-ink: #142f2a;
+  --color-pine: #08634f;
+  --color-muted: #566c67;
+  --color-line: #dfe8e4;
+}
+
+@layer base {
+  body { @apply bg-[#fbfcfc] text-ink; }
+  button, select { cursor: pointer; }
+  button:focus-visible, label:has(select:focus-visible) { outline: 2px solid var(--color-pine); }
+  select { @apply absolute inset-0 h-full w-full opacity-0; }
+  input::-webkit-search-cancel-button { display: none; }
+  .lucide { stroke-width: 1.8; }
+}
+
+@layer components {
+  .wrap { width: min(1120px, 91%); margin-inline: auto; }
+  .hero {
+    background: linear-gradient(105deg, #f0f9f6, #def3ec);
+  }
+  .control {
+    @apply min-w-0 h-12 rounded-[10px] border border-[#c9dcd5] bg-white text-sm font-medium
+      shadow-[0_2px_4px_#143f3109] focus-within:border-pine focus-within:ring-2 focus-within:ring-pine/15 sm:h-14;
+  }
+  .company-grid {
+    grid-template-columns: 1fr auto auto 18px;
+    @apply gap-x-2 px-4 md:grid-cols-[minmax(0,2.9fr)_1fr_1fr_minmax(145px,1fr)_18px] md:px-5 lg:px-6;
+  }
+  @media (min-width: 768px) {
+    .hero {
+      background: url('./skyline.svg') no-repeat calc(50% + min(27vw, 335px)) 8px / min(47vw, 540px) 145px,
+        linear-gradient(105deg, #f0f9f6, #def3ec);
+    }
+  }
+}

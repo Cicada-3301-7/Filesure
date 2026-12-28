@@ -1,0 +1,10 @@
+node_modules/
+.vite/
+dist/
+coverage/
+.vercel/
+.env*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
