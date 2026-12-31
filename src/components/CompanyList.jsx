@@ -1,22 +1,12 @@
 import { useState } from 'react'
-import {
-  Building2, ChevronRight, Factory, FlaskConical, Leaf, Truck, Zap,
-} from 'lucide-react'
+import { Building2, ChevronRight } from 'lucide-react'
 
-const industries = {
-  Agro: [Leaf, 'bg-[#e5f4eb] text-[#25735c]'],
-  Chemicals: [FlaskConical, 'bg-[#f1ecfc] text-[#7655af]'],
-  Electricals: [Zap, 'bg-[#fff3dd] text-[#a76b17]'],
-  Textiles: [Factory, 'bg-[#f1ecfc] text-[#7655af]'],
-  Logistics: [Truck, 'bg-[#eaf1fe] text-[#436cb3]'],
-}
-
-function IndustryIcon({ name }) {
-  const [Icon, style] = industries[name.split(' ')[1]] ?? [Building2, 'bg-[#ebf1fa] text-[#49638b]']
-  return <span className={`hidden size-10 shrink-0 items-center justify-center rounded-[10px] sm:flex ${style}`}>
-    <Icon size={20} />
-  </span>
-}
+const capital = new Intl.NumberFormat('en-IN', {
+  style: 'currency', currency: 'INR', maximumFractionDigits: 0,
+})
+const date = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
+})
 
 const colors = {
   Active: 'bg-[#e6f7ef] text-[#13714d]',
@@ -26,7 +16,7 @@ const colors = {
 }
 
 export function Status({ value }) {
-  return <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${colors[value]}`}>
+  return <span className={`inline-flex w-fit items-center gap-1.5 rounded-[5px] px-2 py-1 text-xs font-medium whitespace-nowrap ${colors[value]}`}>
     <span className="size-1.5 rounded-full bg-current" />{value}
   </span>
 }
@@ -38,30 +28,39 @@ export default function CompanyList({ results, onOpen }) {
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border border-line bg-white shadow-xs">
-        <div aria-hidden="true" className="company-grid hidden bg-[#f5f8f7] py-3.5 text-xs font-semibold tracking-[0.05em] text-muted uppercase md:grid">
-          <span>Company name &amp; CIN</span><span>State</span>
-          <span><span className="hidden lg:inline">Incorporated</span><span className="lg:hidden">Year</span></span>
+      <div className="overflow-hidden rounded-lg border border-line bg-white">
+        <div aria-hidden="true" className="company-grid hidden bg-[#f1f6f5] py-3 text-[11px] font-semibold tracking-[0.065em] text-muted uppercase md:grid">
+          <span>Company name &amp; CIN</span>
+          <span>State</span>
+          <span>Incorporated</span>
+          <span className="capital">Paid-up capital</span>
           <span>Status</span>
         </div>
         <ul>
           {results.slice(0, limit).map(({ company, former, approximateNumber }) => (
             <li key={company.company_number} className="border-line max-md:first:border-none border-t">
               <button onClick={() => onOpen(company)}
-                className="company-grid group grid w-full items-center gap-y-3 py-4 text-left text-sm hover:bg-[#f7fcfa] focus-visible:-outline-offset-2">
-                <span className="col-span-3 flex items-center gap-3.5 md:col-span-1">
-                  <IndustryIcon name={company.name} />
+                className="company-grid group grid w-full items-center gap-y-2.5 py-3.5 text-left text-sm text-[#364e4b] tabular-nums hover:bg-[#f5fbf9] focus-visible:-outline-offset-2">
+                <span className="col-span-2 flex items-center gap-3 md:col-span-1">
+                  <span className="hidden size-9 shrink-0 items-center justify-center rounded-md border border-[#dcebe7] bg-[#eef7f4] text-pine lg:flex">
+                    <Building2 size={18} />
+                  </span>
                   <span>
-                    <span className="block text-[15px] font-semibold tracking-[-0.015em] group-hover:text-pine">{company.name}</span>
-                    <span className="mt-1 block font-mono text-[13px] tracking-[0.015em] text-muted">{company.company_number}</span>
+                    <span className="block text-[15px] font-semibold tracking-[-0.015em] text-ink group-hover:text-pine">{company.name}</span>
+                    <span className="mt-0.5 block font-mono text-[13px] tracking-[0.015em] text-muted">{company.company_number}</span>
                     {former && <span className="mt-1 block text-xs text-pine">Formerly {company.old_name}</span>}
                     {approximateNumber && <span className="mt-1 block text-xs text-pine">Similar CIN · Check the number</span>}
                   </span>
                 </span>
-                <span className="text-[#445753]">{company.state}</span>
-                <span className="hidden text-[#445753] md:block">{company.incorporated.split('-')[0]}</span>
+                <span className="max-md:text-[13px]">{company.state}</span>
+                <span className="hidden md:block">
+                  <span className="sr-only">Incorporated </span>{date.format(new Date(company.incorporated))}
+                </span>
+                <span className="capital font-medium text-ink">
+                  <span className="sr-only">Paid-up capital </span>{capital.format(company.paid_up_capital_inr)}
+                </span>
                 <span className="max-md:col-span-2 max-md:justify-self-end"><Status value={company.status} /></span>
-                <ChevronRight size={17} className="text-[#84938f] max-md:col-start-4 max-md:row-start-1" />
+                <ChevronRight size={16} className="text-[#77918a] group-hover:text-pine max-md:col-start-3 max-md:row-start-1" />
               </button>
             </li>
           ))}

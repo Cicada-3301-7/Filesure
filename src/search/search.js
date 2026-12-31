@@ -82,6 +82,7 @@ function match(company, query) {
   const previous = scoreName(company.old_name, query)
   if (previous > current) return { score: previous - 1, former: true }
   if (current) return { score: current }
+  if (query.text === 'u' && company.company_number.toLowerCase().startsWith('u')) return { score: 85 }
   return null
 }
 
