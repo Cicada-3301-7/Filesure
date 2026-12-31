@@ -1,7 +1,12 @@
+// Validate the original input before normalization can turn symbols into spaces.
+export function hasSymbols(query) {
+  return /[^\p{L}0-9 ]/u.test(query)
+}
+
 function normalize(text) {
   return text.toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    // Include in-progress and dotted abbreviations, even in "PvtLtd".
+    // Include in-progress abbreviations, even in "PvtLtd".
     .replace(/\b(?:private|p\s*v(?:\s*t)?)(?=\b|l)/g, 'private ')
     .replace(/\bl\s*t(?:\s*d)?\b/g, 'limited')
     .replace(/ +/g, ' ')
@@ -115,7 +120,8 @@ function match(company, query) {
     const number = company.company_number.toLowerCase()
     if (number === query.number) return { score: 110 }
     if (number.startsWith(query.number)) return { score: 90 }
-    if (number.includes(query.number)) return { score: 85 }
+    // A fragment inside a CIN must start with a digit, so "a1" cannot match e.g. "KA1994".
+    if (/^\d/.test(query.number) && number.includes(query.number)) return { score: 85 }
     if (oneEdit(number, query.number)) return { score: 60, approximateNumber: true }
     return null
   }
@@ -129,9 +135,10 @@ function match(company, query) {
 }
 
 export function searchCompanies(companies, { query = '', state = '', status = '', sort = 'best' } = {}) {
+  if (hasSymbols(query)) return []
   const text = normalize(query)
   // No directory name or CIN approaches this length. Avoid scoring long pastes.
-  if ((query.trim() && !text) || text.length > 150) return []
+  if (text.length > 150) return []
 
   const parsed = text ? parseQuery(text) : null
   const results = []

@@ -3,11 +3,25 @@ import {
   ArrowDownUp, ChevronDown, Database, Search, SearchX, X,
 } from 'lucide-react'
 import { companies, states, statuses } from './data/companies.js'
-import { searchCompanies } from './search/search.js'
+import { hasSymbols, searchCompanies } from './search/search.js'
 import CompanyList from './components/CompanyList.jsx'
 import Details from './components/Details.jsx'
 
 const initial = { query: '', state: '', status: '', sort: 'best' }
+const nameLengths = companies.map(company => company.name.length)
+const minNameLength = Math.min(...nameLengths)
+const maxNameLength = Math.max(...nameLengths)
+
+function noResultsHint(query, filtered) {
+  const length = query.trim().replace(/ +/g, ' ').length
+  const prefix = length < minNameLength ? 'Try more words. '
+    : length > maxNameLength ? 'Try fewer words. '
+    : ''
+  if (hasSymbols(query)) return prefix + "Don't use symbols in a company name or CIN."
+  const alternative = filtered ? 'clear your filters' : 'try a former name'
+  return prefix ? prefix + `Check the company number or ${alternative}.`
+    : `Check the spelling, verify the company number or ${alternative}.`
+}
 
 function Filter({ label, options, value, onChange }) {
   return (
@@ -122,8 +136,8 @@ function App() {
             <div className="rounded-lg border border-line bg-white px-5 py-14 text-center">
               <SearchX className="mx-auto mb-4 text-pine" size={32} />
               <h3 className="text-lg font-semibold">No companies found</h3>
-              <p className="mt-1 text-sm text-muted">
-                Try fewer words, check the company number{state || status ? ' or clear your filters' : ' or try a former name'}.
+              <p role="status" className="mt-1 text-sm text-muted">
+                {noResultsHint(query, state || status)}
               </p>
               <button className="mt-5 rounded-lg bg-pine px-4 py-2 text-sm font-medium text-white"
                 onClick={() => { setFilters(initial); input.current.focus() }}>Reset search</button>

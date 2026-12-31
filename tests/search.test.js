@@ -10,7 +10,7 @@ test('the supplied directory has 600 distinct company numbers', () => {
 
 test('identical names are separate results, even in the same state', () => {
   const results = searchCompanies(companies, {
-    query: '  manthan LOGISTICS pvt. ltd. ', state: 'Telangana', status: 'Active',
+    query: '  manthan LOGISTICS pvt ltd ', state: 'Telangana', status: 'Active',
   })
   expect(results.map(r => r.company.company_number)).toEqual([
     'U16488TG1997PTC100685', 'U98736TG2000PTC157129',
@@ -35,6 +35,14 @@ test.each(['@#$', 'z'.repeat(5000), 'Manthan nonexistent'])('rejects unmatched i
   expect(searchCompanies(companies, { query })).toEqual([])
 })
 
+test.each([
+  'as/$%@un', '#Everline', 'Ever@line', 'Everline!', 'Everline 🏢', 'Ever\tline',
+  'Manthan Logistics Pvt. Ltd.', 'P.V.T. L.T.D.', 'CIN: U63241-UP-2023-PTC-100000',
+  'U63241UP2023PTC100000!', 'Ever1line', 'Everline2', 'a1',
+])('rejects invalid characters before matching %s', query => {
+  expect(searchCompanies(companies, { query })).toEqual([])
+})
+
 test('a near CIN is labelled and an exact CIN takes priority', () => {
   const exact = companies[0]
   const near = { ...exact, company_number: 'U63241UP2023PTC100009' }
@@ -54,7 +62,7 @@ const numbers = hits => hits.map(hit => hit.company.company_number)
 test.each([
   ['lt', 'limited'], ['ltd', 'limited'], ['pv', 'private'], ['pvt', 'private'],
   ['pv lt', 'private limited'], ['pvt lt', 'private limited'],
-  ['P.V.T. L.T.D.', 'private limited'], ['PvtLtd', 'private limited'],
+  ['P V T L T D', 'private limited'], ['PvtLtd', 'private limited'],
 ])('%s returns the same companies as %s', (query, expanded) => {
   expect(numbers(search(query))).toEqual(numbers(search(expanded)))
 })
@@ -119,8 +127,11 @@ test('legal endings accept skipped letters but not fuzzy substitutions', () => {
   expect(search('limxted')).toHaveLength(0)
 })
 
-test('a pasted CIN label and separators do not change an exact match', () => {
-  expect(numbers(search('CIN: U63241-UP-2023-PTC-100000'))).toEqual(['U63241UP2023PTC100000'])
+test('CIN prefixes, number fragments and spaces still work', () => {
+  expect(search('U')).toHaveLength(600)
+  expect(search('U6').length).toBeGreaterThan(0)
+  expect(numbers(search('100000'))).toEqual(['U63241UP2023PTC100000'])
+  expect(numbers(search('CIN U63241 UP 2023 PTC 100000'))).toEqual(['U63241UP2023PTC100000'])
 })
 
 test('an ambiguous initial does not take the word needed by a later term', () => {
