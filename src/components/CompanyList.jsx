@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, ChevronRight } from 'lucide-react'
+import { ArrowDown, Building2, ChevronRight, History } from 'lucide-react'
 
 const capital = new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', maximumFractionDigits: 0,
@@ -23,11 +23,48 @@ export function Status({ value }) {
 
 const pageSize = 20
 
+function FormerNameMatches({ matches, onOpen }) {
+  return (
+    <section id="former-names" aria-labelledby="former-names-title" tabIndex={-1}
+      className="mt-6 scroll-mt-5 overflow-hidden rounded-lg border border-[#bedbd2] bg-white focus-visible:outline-pine">
+      <h3 id="former-names-title" className="flex items-center gap-2 bg-[#edf7f4] px-4 py-3 font-semibold tracking-tight text-pine md:px-6">
+        <History size={18} /> Did you mean?
+      </h3>
+      {matches.map(({ company }) => (
+        <button key={company.company_number} onClick={() => onOpen(company)}
+          className="group flex w-full items-center gap-3 border-t border-line px-4 py-4 text-left hover:bg-[#f5fbf9] focus-visible:-outline-offset-2 md:px-6">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm leading-6 text-muted">
+              <span className="font-medium text-ink">{company.old_name}</span>{' '}
+              <span className="whitespace-nowrap">is now<span className="hidden md:inline"> registered as</span></span>{' '}
+              <strong className="block text-[15px] font-semibold text-pine group-hover:underline md:inline">{company.name}</strong>
+            </span>
+            <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+              <span className="basis-full font-mono md:basis-auto">{company.company_number}</span>
+              <span>{company.state}</span>
+              <Status value={company.status} />
+            </span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-muted group-hover:text-pine" />
+        </button>
+      ))}
+    </section>
+  )
+}
+
 export default function CompanyList({ results, onOpen }) {
   const [limit, setLimit] = useState(pageSize)
+  const formerMatches = results.filter(hit => hit.former)
 
   return (
     <>
+      {formerMatches.length > 0 && results.length > 5 && (
+        <a href="#former-names" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-pine hover:underline">
+          <History size={16} />
+          {formerMatches.length === 1 ? 'See 1 former name match' : `See ${formerMatches.length} former name matches`}
+          <ArrowDown size={14} />
+        </a>
+      )}
       <div className="overflow-hidden rounded-lg border border-line bg-white">
         <div aria-hidden="true" className="company-grid hidden bg-[#f1f6f5] py-3 text-[11px] font-semibold tracking-[0.065em] text-muted uppercase md:grid">
           <span>Company name &amp; CIN</span>
@@ -72,6 +109,7 @@ export default function CompanyList({ results, onOpen }) {
             onClick={() => setLimit(limit + pageSize)}>Show more companies</button>
         </div>
       )}
+      {formerMatches.length > 0 && <FormerNameMatches matches={formerMatches} onOpen={onOpen} />}
     </>
   )
 }
