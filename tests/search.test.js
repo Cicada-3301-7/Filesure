@@ -93,9 +93,30 @@ test('a query cannot reuse one name word for multiple terms', () => {
   expect(search('pvt private')).toHaveLength(0)
 })
 
-test('a short word can be missing one character without making two-letter queries fuzzy', () => {
+test('short queries allow an omitted letter or letters in order', () => {
   expect(search('aarohan ago')[0]?.company.name).toBe('Aarohan Agro Limited')
-  expect(search('aarohan ao')).toHaveLength(0)
+  const agro = companies.filter(c => c.name.startsWith('Aarohan Agro '))
+  expect(search('aarohan ao').map(hit => hit.company)).toEqual(expect.arrayContaining(agro))
+  expect(searchCompanies(agro, { query: 'aarohan oa' })).toHaveLength(0)
+})
+
+test.each(['lfield', 'lield', 'ld', 'ltfd'])('%s brings Lotusfield to the top', query => {
+  const hits = search(query)
+  expect(hits[0].company.name).toMatch(/^Lotusfield /)
+  expect(hits.some(hit => hit.former && hit.company.old_name.startsWith('Lotusfield '))).toBe(true)
+})
+
+test('subsequences cannot reuse letters or cross word boundaries', () => {
+  const lotus = [{ name: 'Lotusfield Agro Limited' }]
+  expect(searchCompanies(lotus, { query: 'lffd' })).toHaveLength(0)
+  expect(searchCompanies(lotus, { query: 'lfag' })).toHaveLength(0)
+})
+
+test('legal endings accept skipped letters but not fuzzy substitutions', () => {
+  expect(search('pve')).toHaveLength(506)
+  expect(search('lmtd')).toHaveLength(600)
+  expect(search('prxvate')).toHaveLength(0)
+  expect(search('limxted')).toHaveLength(0)
 })
 
 test('a pasted CIN label and separators do not change an exact match', () => {

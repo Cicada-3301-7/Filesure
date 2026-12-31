@@ -31,6 +31,29 @@ function oneEdit(a, b) {
     (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
 }
 
+function nearPart(term, word) {
+  for (let size = term.length - 1; size <= term.length + 1; size++) {
+    for (let start = 0; start + size <= word.length; start++) {
+      if (oneEdit(term, word.slice(start, start + size))) return true
+    }
+  }
+  return false
+}
+
+function isSubsequence(term, word) {
+  let next = 0
+  for (const letter of term) {
+    const index = word.indexOf(letter, next)
+    if (index < 0) return false
+    next = index + letter.length
+  }
+  return true
+}
+
+function isLegalWord(word) {
+  return word === 'private' || word === 'limited'
+}
+
 function scoreName(name, { text, compact, terms }) {
   if (!name) return 0
   const normal = normalize(name)
@@ -56,14 +79,33 @@ function scoreName(name, { text, compact, terms }) {
       score = Math.min(score, 70)
     }
     if (index < 0 && term.length >= 3) {
-      index = words.findIndex(word => oneEdit(term, word))
-      score = 50
+      index = words.findIndex(word => !isLegalWord(word) && oneEdit(term, word))
+      score = Math.min(score, 50)
     }
-    if (index < 0) return 0
+    if (index < 0) {
+      index = words.findIndex(word => word.includes(term))
+      score = Math.min(score, 40)
+    }
+    if (index < 0 && term.length >= 5) {
+      index = words.findIndex(word => !isLegalWord(word) && nearPart(term, word))
+      score = Math.min(score, 30)
+    }
+    if (index < 0) {
+      index = words.findIndex(word => isSubsequence(term, word))
+      if (index < 0) return 0
+      // A subsequence of a legal ending is less specific than one in the company name.
+      score = Math.min(score, isLegalWord(words[index]) ? 10 : 20)
+    }
+    // For short fragments like "ld", prefer Lotusfield over a match inside Jaldhara.
+    const word = words[index]
+    if (terms.length === 1 && term.length === 2 && score <= 40 &&
+        !isLegalWord(word) && word.startsWith(term[0]) && word.endsWith(term[1])) {
+      score += 2
+    }
     words.splice(index, 1)
   }
   // Missing legal endings matter less than an extra distinguishing word like India.
-  const coversName = words.every(word => word === 'private' || word === 'limited')
+  const coversName = words.every(isLegalWord)
   return score + (coversName ? 4 : 0)
 }
 
